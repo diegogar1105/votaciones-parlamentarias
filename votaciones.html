@@ -1,0 +1,383 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Simulador de Votaciones Parlamentarias v2.1</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+        .parliament-arc {
+            transition: fill 0.3s ease-in-out;
+        }
+        .logo-preview {
+            width: 48px;
+            height: 48px;
+            object-fit: cover;
+            background-color: #f1f5f9; /* slate-100 */
+            border-radius: 50%;
+            border: 2px solid #e2e8f0; /* slate-200 */
+        }
+        .vote-btn-group .vote-btn.active {
+            transform: scale(1.05);
+            box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.4);
+            z-index: 10;
+        }
+    </style>
+</head>
+<body class="bg-gray-100 text-gray-800">
+
+    <div class="container mx-auto p-4 md:p-8">
+        <!-- Vista de Configuración -->
+        <div id="setup-view">
+            <div class="bg-white p-6 md:p-8 rounded-xl shadow-lg max-w-4xl mx-auto">
+                <h1 class="text-3xl font-bold text-center mb-2">Configuración del Parlamento</h1>
+                <p class="text-center text-gray-500 mb-8">Añade los partidos políticos y sus escaños.</p>
+
+                <div id="parties-container" class="space-y-4">
+                    <!-- El primer partido se añade aquí por JS -->
+                </div>
+
+                <div class="flex flex-col sm:flex-row gap-4 mt-8">
+                    <button id="add-party-btn" class="w-full bg-blue-500 hover:bg-blue-600 text-white font-bold py-3 px-4 rounded-lg transition duration-300">
+                        Agregar más partidos
+                    </button>
+                    <button id="simulate-btn" class="w-full bg-green-500 hover:bg-green-600 text-white font-bold py-3 px-4 rounded-lg transition duration-300">
+                        Simular Votación
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Vista de Simulación -->
+        <div id="simulation-view" class="hidden">
+            <div class="bg-white p-6 md:p-8 rounded-xl shadow-lg">
+                <h1 class="text-2xl md:text-3xl font-bold text-center mb-8">Simulación de Votación</h1>
+                
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-8 items-start">
+                    <!-- Columna de Votación por Partido -->
+                    <div id="voting-controls-container" class="space-y-3 max-h-[60vh] overflow-y-auto pr-2">
+                        <h2 class="text-xl font-semibold mb-3 sticky top-0 bg-white pb-2">Emitir Voto por Partido</h2>
+                        <!-- Los controles de voto se generan aquí -->
+                    </div>
+
+                    <!-- Columna de Gráfico y Resultados -->
+                    <div class="flex flex-col gap-8">
+                        <div>
+                            <h2 class="text-xl font-semibold mb-4 text-center">Hemiciclo</h2>
+                            <div id="parliament-container" class="w-full max-w-md mx-auto aspect-video relative">
+                                <!-- El SVG del parlamento se genera aquí -->
+                            </div>
+                            <div id="tooltip" class="hidden absolute bg-black text-white text-sm px-3 py-1.5 rounded-lg shadow-lg pointer-events-none transition-opacity duration-300 z-50"></div>
+                            <!-- MENSAJE DE RESULTADO FINAL -->
+                            <div id="vote-result-message" class="hidden mt-4 text-center p-4 rounded-lg font-bold text-xl transition-all duration-300">
+                                <!-- El mensaje se inyectará aquí -->
+                            </div>
+                        </div>
+
+                        <div>
+                            <h2 class="text-xl font-semibold mb-4 text-center">Resultados Globales</h2>
+                            <div class="space-y-3 text-base md:text-lg">
+                                <div class="grid grid-cols-3 items-center bg-green-100 p-3 rounded-lg">
+                                    <span class="font-bold text-green-800">A Favor:</span>
+                                    <span id="favor-count" class="font-bold text-green-800 text-center">0</span>
+                                    <span id="favor-percent" class="font-bold text-green-800 text-right">0%</span>
+                                </div>
+                                <div class="grid grid-cols-3 items-center bg-red-100 p-3 rounded-lg">
+                                    <span class="font-bold text-red-800">En Contra:</span>
+                                    <span id="contra-count" class="font-bold text-red-800 text-center">0</span>
+                                    <span id="contra-percent" class="font-bold text-red-800 text-right">0%</span>
+                                </div>
+                                <div class="grid grid-cols-3 items-center bg-yellow-100 p-3 rounded-lg">
+                                    <span class="font-bold text-yellow-800">Abstención:</span>
+                                    <span id="abstencion-count" class="font-bold text-yellow-800 text-center">0</span>
+                                    <span id="abstencion-percent" class="font-bold text-yellow-800 text-right">0%</span>
+                                </div>
+                                <div class="grid grid-cols-3 items-center bg-gray-200 p-3 rounded-lg border-t-2 border-gray-300 mt-2">
+                                    <span class="font-bold text-gray-900">Total Votado:</span>
+                                    <span id="total-voted" class="font-bold text-gray-900 text-center">0 / 0</span>
+                                    <span id="total-percent" class="font-bold text-gray-900 text-right">0%</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="flex flex-col sm:flex-row gap-4 mt-8 border-t pt-6">
+                     <button id="reset-votes-btn" class="w-full bg-gray-500 hover:bg-gray-600 text-white font-bold py-3 px-4 rounded-lg transition duration-300">
+                        Reiniciar Votos
+                    </button>
+                    <button id="back-to-setup-btn" class="w-full bg-blue-500 hover:bg-blue-600 text-white font-bold py-3 px-4 rounded-lg transition duration-300">
+                        Volver a Configurar
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Plantilla para un nuevo partido -->
+    <template id="party-template">
+        <div class="party-input-group border p-4 rounded-lg bg-gray-50 relative">
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-4 items-center">
+                <div class="space-y-1">
+                    <label class="text-sm font-medium text-gray-700">Nombre del Partido</label>
+                    <input type="text" placeholder="Ej: Partido del Sol" class="name-input w-full p-2 border rounded-md" required>
+                </div>
+                <div class="space-y-1">
+                    <label class="text-sm font-medium text-gray-700">Nº de Escaños</label>
+                    <input type="number" placeholder="Ej: 75" class="seats-input w-full p-2 border rounded-md" min="1" required>
+                </div>
+                <div class="space-y-1">
+                    <label class="text-sm font-medium text-gray-700">Color del partido</label>
+                    <div class="flex items-center gap-2">
+                        <input type="color" value="#CCCCCC" class="color-picker h-10 w-10 p-1 border rounded-md cursor-pointer">
+                        <input type="text" placeholder="#CCCCCC" class="color-hex-input w-full p-2 border rounded-md font-mono">
+                    </div>
+                </div>
+                 <div class="space-y-1">
+                    <label class="text-sm font-medium text-gray-700">Logo del Partido (archivo)</label>
+                    <div class="flex items-center gap-3">
+                        <img src="https://placehold.co/48x48/f1f5f9/f1f5f9?text=." alt="logo preview" class="logo-preview">
+                        <input type="file" class="logo-file-input w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100" accept="image/*">
+                    </div>
+                </div>
+            </div>
+            <button class="remove-party-btn absolute -top-3 -right-3 bg-red-500 text-white rounded-full h-7 w-7 flex items-center justify-center font-bold text-lg leading-none">&times;</button>
+        </div>
+    </template>
+
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+    // Vistas y contenedores principales
+    const setupView = document.getElementById('setup-view');
+    const simulationView = document.getElementById('simulation-view');
+    const partiesContainer = document.getElementById('parties-container');
+    const parliamentContainer = document.getElementById('parliament-container');
+    const votingControlsContainer = document.getElementById('voting-controls-container');
+    const tooltip = document.getElementById('tooltip');
+    const voteResultMessage = document.getElementById('vote-result-message');
+
+
+    // Plantillas y botones
+    const partyTemplate = document.getElementById('party-template');
+    const addPartyBtn = document.getElementById('add-party-btn');
+    const simulateBtn = document.getElementById('simulate-btn');
+    const backToSetupBtn = document.getElementById('back-to-setup-btn');
+    const resetVotesBtn = document.getElementById('reset-votes-btn');
+
+    // Estado de la aplicación
+    let parties = [];
+    let totalSeats = 0;
+
+    // --- LÓGICA DE CONFIGURACIÓN ---
+    const createPartyInput = () => {
+        const templateContent = partyTemplate.content.cloneNode(true);
+        const group = templateContent.querySelector('.party-input-group');
+        partiesContainer.appendChild(group);
+
+        const colorPicker = group.querySelector('.color-picker');
+        const colorHexInput = group.querySelector('.color-hex-input');
+        colorHexInput.value = colorPicker.value.toUpperCase();
+        
+        colorPicker.addEventListener('input', () => { colorHexInput.value = colorPicker.value.toUpperCase(); });
+        colorHexInput.addEventListener('input', () => { if (/^#[0-9A-F]{6}$/i.test(colorHexInput.value)) { colorPicker.value = colorHexInput.value; } });
+
+        const logoFileInput = group.querySelector('.logo-file-input');
+        const logoPreview = group.querySelector('.logo-preview');
+        logoFileInput.addEventListener('change', (event) => {
+            const file = event.target.files[0];
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = (e) => { logoPreview.src = e.target.result; }
+                reader.readAsDataURL(file);
+            }
+        });
+        
+        const removeBtn = group.querySelector('.remove-party-btn');
+        if (partiesContainer.children.length === 1) { removeBtn.classList.add('hidden'); }
+        removeBtn.addEventListener('click', () => group.remove());
+    };
+    
+    addPartyBtn.addEventListener('click', createPartyInput);
+
+    simulateBtn.addEventListener('click', () => {
+        parties = [];
+        const partyGroups = partiesContainer.querySelectorAll('.party-input-group');
+        let isValid = true;
+
+        partyGroups.forEach((group, index) => {
+            const name = group.querySelector('.name-input').value.trim();
+            const seats = parseInt(group.querySelector('.seats-input').value, 10);
+            const color = group.querySelector('.color-picker').value;
+            const logo = group.querySelector('.logo-preview').src;
+
+            if (!name || isNaN(seats) || seats <= 0) {
+                isValid = false;
+            } else {
+                parties.push({ id: index, name, seats, color, logo, vote: null });
+            }
+        });
+
+        if (!isValid || parties.length === 0) {
+            alert('Por favor, rellena el nombre y los escaños correctamente para cada partido.');
+            return;
+        }
+
+        setupView.classList.add('hidden');
+        simulationView.classList.remove('hidden');
+        
+        totalSeats = parties.reduce((sum, p) => sum + p.seats, 0);
+        renderVotingControls();
+        renderParliament();
+        updateResults();
+    });
+
+    backToSetupBtn.addEventListener('click', () => {
+        simulationView.classList.add('hidden');
+        setupView.classList.remove('hidden');
+    });
+    
+    resetVotesBtn.addEventListener('click', () => {
+        parties.forEach(p => p.vote = null);
+        renderVotingControls();
+        renderParliament();
+        updateResults();
+    });
+    
+    // --- LÓGICA DE SIMULACIÓN ---
+    const renderVotingControls = () => {
+        votingControlsContainer.innerHTML = '<h2 class="text-xl font-semibold mb-3 sticky top-0 bg-white pb-2">Emitir Voto por Partido</h2>';
+        parties.forEach(party => {
+            const controlDiv = document.createElement('div');
+            controlDiv.className = 'bg-slate-50 p-3 rounded-lg flex items-center justify-between gap-2';
+            controlDiv.innerHTML = `
+                <div class="flex items-center gap-3 flex-shrink-0">
+                    <img src="${party.logo}" alt="Logo de ${party.name}" class="logo-preview">
+                    <div>
+                        <p class="font-bold text-gray-800">${party.name}</p>
+                        <p class="text-sm text-gray-500">${party.seats} escaños</p>
+                    </div>
+                </div>
+                <div class="flex-shrink-0 flex gap-1 vote-btn-group" data-party-id="${party.id}">
+                    <button class="vote-btn favor w-10 h-10 rounded-md bg-green-500 hover:bg-green-600 text-white font-bold transition ${party.vote === 'favor' ? 'active' : ''}" title="A Favor">✓</button>
+                    <button class="vote-btn contra w-10 h-10 rounded-md bg-red-500 hover:bg-red-600 text-white font-bold transition ${party.vote === 'contra' ? 'active' : ''}" title="En Contra">×</button>
+                    <button class="vote-btn abstencion w-10 h-10 rounded-md bg-yellow-400 hover:bg-yellow-500 text-white font-bold transition ${party.vote === 'abstencion' ? 'active' : ''}" title="Abstención">−</button>
+                </div>
+            `;
+            votingControlsContainer.appendChild(controlDiv);
+        });
+
+        document.querySelectorAll('.vote-btn-group').forEach(group => {
+            group.addEventListener('click', (e) => {
+                if (!e.target.classList.contains('vote-btn')) return;
+                const partyId = parseInt(group.dataset.partyId, 10);
+                const party = parties.find(p => p.id === partyId);
+                const voteType = e.target.classList.contains('favor') ? 'favor' : e.target.classList.contains('contra') ? 'contra' : 'abstencion';
+                party.vote = (party.vote === voteType) ? null : voteType;
+                renderVotingControls();
+                renderParliament();
+                updateResults();
+            });
+        });
+    };
+
+    const renderParliament = () => {
+        parliamentContainer.innerHTML = '';
+        if (totalSeats === 0) return;
+
+        const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+        svg.setAttribute('viewBox', '0 0 400 200');
+        parliamentContainer.appendChild(svg);
+        
+        const centerX = 200, centerY = 200, radius = 180;
+        let startAngle = 0;
+        const voteColors = { favor: '#22c55e', contra: '#ef4444', abstencion: '#facc15' };
+
+        parties.forEach(party => {
+            const angle = (party.seats / totalSeats) * 180;
+            const endAngle = startAngle + angle;
+            const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+            path.setAttribute("d", `M ${polarToCartesian(centerX, centerY, radius, endAngle).x} ${polarToCartesian(centerX, centerY, radius, endAngle).y} A ${radius} ${radius} 0 ${endAngle - startAngle <= 180 ? "0" : "1"} 0 ${polarToCartesian(centerX, centerY, radius, startAngle).x} ${polarToCartesian(centerX, centerY, radius, startAngle).y} L ${centerX} ${centerY} Z`);
+            path.setAttribute("fill", voteColors[party.vote] || party.color);
+            path.setAttribute("stroke", "white");
+            path.setAttribute("stroke-width", "2");
+            path.classList.add('parliament-arc');
+            path.dataset.partyId = party.id;
+            svg.appendChild(path);
+            startAngle = endAngle;
+        });
+        attachArcListeners();
+    };
+    
+    const attachArcListeners = () => {
+        document.querySelectorAll('.parliament-arc').forEach(arc => {
+            arc.addEventListener('mousemove', e => {
+                const partyId = parseInt(arc.dataset.partyId, 10);
+                const party = parties.find(p => p.id === partyId);
+                tooltip.classList.remove('hidden');
+                tooltip.style.left = `${e.clientX + 15}px`;
+                tooltip.style.top = `${e.clientY}px`;
+                tooltip.innerHTML = `<div class="flex items-center gap-2"><div class="w-4 h-4 rounded-full" style="background-color:${party.color}"></div><span class="font-bold">${party.name}:</span> ${party.seats} escaños</div>`;
+            });
+            arc.addEventListener('mouseleave', () => tooltip.classList.add('hidden'));
+        });
+    };
+
+    const updateResults = () => {
+        const counts = { favor: 0, contra: 0, abstencion: 0 };
+        parties.forEach(p => { if (p.vote) counts[p.vote] += p.seats; });
+        
+        const totalVoted = counts.favor + counts.contra + counts.abstencion;
+        const calcPercent = (count) => totalSeats > 0 ? ((count / totalSeats) * 100).toFixed(1) + '%' : '0%';
+        
+        document.getElementById('favor-count').textContent = counts.favor;
+        document.getElementById('contra-count').textContent = counts.contra;
+        document.getElementById('abstencion-count').textContent = counts.abstencion;
+
+        document.getElementById('favor-percent').textContent = calcPercent(counts.favor);
+        document.getElementById('contra-percent').textContent = calcPercent(counts.contra);
+        document.getElementById('abstencion-percent').textContent = calcPercent(counts.abstencion);
+        
+        document.getElementById('total-voted').textContent = `${totalVoted} / ${totalSeats}`;
+        document.getElementById('total-percent').textContent = calcPercent(totalVoted);
+
+        // Lógica para el mensaje de resultado final
+        voteResultMessage.classList.remove('bg-green-100', 'text-green-800', 'bg-red-100', 'text-red-800', 'bg-yellow-100', 'text-yellow-800');
+
+        if (totalVoted === totalSeats && totalSeats > 0) {
+            voteResultMessage.classList.remove('hidden');
+            const favorPercentValue = counts.favor / totalSeats;
+            const contraPercentValue = counts.contra / totalSeats;
+            
+            if (favorPercentValue > 0.5) { // Más del 50% a favor
+                voteResultMessage.textContent = 'PROYECTO PARLAMENTARIO APROBADO';
+                voteResultMessage.classList.add('bg-green-100', 'text-green-800');
+            } else if (contraPercentValue > 0.5) { // Más del 50% en contra
+                voteResultMessage.textContent = 'PROYECTO PARLAMENTARIO RECHAZADO';
+                voteResultMessage.classList.add('bg-red-100', 'text-red-800');
+                } else { // Cualquier otro caso (mayoría de abstención, empates, etc.)
+                voteResultMessage.textContent = 'PROYECTO PARLAMENTARIO SIN VOTOS SUFICIENTES';
+                voteResultMessage.classList.add('bg-yellow-100', 'text-yellow-800');
+            }
+        } else {
+            voteResultMessage.classList.add('hidden');
+            voteResultMessage.textContent = '';
+        }
+    };
+
+    const polarToCartesian = (centerX, centerY, radius, angleInDegrees) => {
+        const angleInRadians = (angleInDegrees - 180) * Math.PI / 180.0;
+        return { x: centerX + (radius * Math.cos(angleInRadians)), y: centerY + (radius * Math.sin(angleInRadians)) };
+    };
+
+    createPartyInput();
+});
+</script>
+
+</body>
+</html>
